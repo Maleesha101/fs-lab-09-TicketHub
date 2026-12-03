@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TicketHub</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<!-- Login / Register screen -->
+<section id="auth-screen" class="screen active">
+	<div class="card">
+		<h1>TicketHub</h1>
+		<p id="auth-mode-title">Welcome back</p>
+
+		<form id="auth-form" novalidate>
+			<input type="hidden" id="auth-mode" value="login">
+
+			<div class="field">
+				<label>Username <span class="required">*</span></label>
+				<input type="text" id="input-username" required autocomplete="username">
+			</div>
+
+			<div class="field">
+				<label>Password <span class="required">*</span></label>
+				<input type="password" id="input-password" required autocomplete="current-password">
+			</div>
+
+			<div class="field" id="fullname-row" style="display:none;">
+				<label>Full Name <span class="required">*</span></label>
+				<input type="text" id="input-fullname" required autocomplete="name">
+			</div>
+
+			<button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Log in</button>
+			<p class="mode-toggle">
+				<span id="mode-toggle-text">Don't have an account?</span>
+				<button type="button" id="mode-toggle-btn" class="link-btn">Sign up</button>
+			</p>
+
+			<div class="quick-fill">
+				<p>Quick fill (demo):</p>
+				<div class="quick-row">
+					<button type="button" class="quick-btn quick-customer" data-user="customer" data-pass="customer123" data-full="Sample Customer">Customer</button>
+					<button type="button" class="quick-btn quick-organizer" data-user="organizer" data-pass="organizer123" data-full="Event Organizer">Organizer</button>
+					<button type="button" class="quick-btn quick-admin" data-user="admin" data-pass="admin123" data-full="System Administrator">Admin</button>
+				</div>
+			</div>
+
+			<div id="auth-error" class="error"></div>
+		</form>
+	</div>
+</section>
+
+<!-- App shell (hidden until logged in) -->
+<header id="app-header" class="app-bar hidden">
+	<div class="bar-left">TicketHub</div>
+	<div id="user-chip" class="user-chip">username · ROLE</div>
+	<button id="logout-btn" class="btn btn-outline">Logout</button>
+</header>
+
+<main id="app-shell" class="hidden">
+	<nav class="tabs" role="tablist">
+		<button class="tab active" data-tab="events" role="tab" aria-selected="true">Events</button>
+		<button class="tab" data-tab="reservations" role="tab">Reservations</button>
+		<button class="tab tab-admin" data-tab="admin" role="tab">Admin</button>
+		<button class="tab" data-tab="jwt" role="tab">JWT Inspector</button>
+	</nav>
+
+	<section id="tab-events" class="tabpanel">
+		<div class="toolbar">
+			<input type="text" id="search-input" placeholder="Search events by name, venue or description…">
+			<button id="search-btn" class="btn btn-primary">Search</button>
+		</div>
+		<div id="event-list" class="card-grid"></div>
+
+		<button id="new-event-btn" class="btn btn-primary">+ New event</button>
+
+		<!-- Create event modal -->
+		<div id="new-event-modal" class="modal hidden">
+			<div class="modal-backdrop" id="new-event-backdrop"></div>
+			<div class="modal-content">
+				<h3 id="new-event-title">Create Event</h3>
+				<form id="new-event-form" novalidate>
+					<div class="field">
+						<label>Event Name <span class="required">*</span></label>
+						<input type="text" id="new-event-name" required>
+					</div>
+					<div class="field">
+						<label>Description</label>
+						<textarea id="new-event-description" rows="3"></textarea>
+					</div>
+					<div class="field">
+						<label>Venue <span class="required">*</span></label>
+						<input type="text" id="new-event-venue" required>
+					</div>
+					<div class="field">
+						<label>Event Date <span class="required">*</span></label>
+						<input type="datetime-local" id="new-event-date" required>
+					</div>
+					<div class="field">
+						<label>Total Seats <span class="required">*</span></label>
+						<input type="number" id="new-event-total-seats" min="1" max="1000" required>
+					</div>
+					<div class="field">
+						<label>Ticket Price (Rs.) <span class="required">*</span></label>
+						<input type="number" id="new-event-ticket-price" min="0" step="0.01" required>
+					</div>
+					<div class="modal-actions">
+						<button type="button" class="btn btn-outline" id="new-event-cancel">Cancel</button>
+						<button type="submit" class="btn btn-primary">Create Event</button>
+					</div>
+					<div id="new-event-error" class="error"></div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Book modal -->
+		<div id="book-modal" class="modal hidden">
+			<div class="modal-backdrop" id="book-backdrop"></div>
+			<div class="modal-content">
+				<h3>Book tickets</h3>
+				<p id="book-event-name"></p>
+				<form id="book-form" novalidate>
+					<input type="hidden" id="book-event-id">
+					<div class="field">
+						<label>Seats</label>
+						<select id="book-seats"></select>
+					</div>
+					<div class="modal-actions">
+						<button type="button" class="btn btn-outline" id="book-cancel">Cancel</button>
+						<button type="submit" class="btn btn-primary">Book</button>
+					</div>
+					<div id="book-error" class="error"></div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Edit event modal -->
+		<div id="event-edit-modal" class="modal hidden">
+			<div class="modal-backdrop" id="event-edit-backdrop"></div>
+			<div class="modal-content">
+				<h3 id="event-edit-title">Edit event</h3>
+				<form id="event-edit-form" novalidate>
+					<input type="hidden" id="event-edit-id">
+					<div class="field"><label>Name</label><input type="text" id="event-edit-name" required></div>
+					<div class="field"><label>Venue</label><input type="text" id="event-edit-venue" required></div>
+					<div class="field"><label>Date &amp; time</label><input type="datetime-local" id="event-edit-date" required></div>
+					<div class="field"><label>Total seats</label><input type="number" id="event-edit-total-seats" min="1" required></div>
+					<div class="field"><label>Price (LKR)</label><input type="number" id="event-edit-price" min="0" step="0.01" required></div>
+					<div class="field"><label>Description</label><textarea id="event-edit-description" rows="3"></textarea></div>
+					<div class="modal-actions">
+						<button type="button" class="btn btn-outline" id="event-edit-cancel">Cancel</button>
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+					<div id="event-edit-error" class="error"></div>
+				</form>
+			</div>
+		</div>
+	</section>
+
+	<section id="tab-reservations" class="tabpanel hidden">
+		<div id="reservation-list" class="card-grid"></div>
+
+		<!-- Edit reservation modal -->
+		<div id="res-edit-modal" class="modal hidden">
+			<div class="modal-backdrop" id="res-edit-backdrop"></div>
+			<div class="modal-content">
+				<h3 id="res-edit-title">Edit reservation</h3>
+				<form id="res-edit-form" novalidate>
+					<input type="hidden" id="res-edit-id">
+					<div class="field"><label>Event</label><input type="text" id="res-edit-event-name" readonly></div>
+					<div class="field"><label>Seats</label><input type="number" id="res-edit-seats" min="1" max="10" required></div>
+					<div class="modal-actions">
+						<button type="button" class="btn btn-outline" id="res-edit-cancel">Cancel</button>
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+					<div id="res-edit-error" class="error"></div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Cancel confirmation -->
+		<div id="res-cancel-modal" class="modal hidden">
+			<div class="modal-backdrop" id="res-cancel-backdrop"></div>
+			<div class="modal-content">
+				<h3>Cancel reservation?</h3>
+				<p id="res-cancel-message"></p>
+				<div class="modal-actions">
+					<button type="button" class="btn btn-outline" id="res-cancel-no">No</button>
+					<button type="button" class="btn btn-danger" id="res-cancel-yes">Yes, cancel</button>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="tab-admin" class="tabpanel hidden">
+		<div class="admin-stats">
+			<div class="stat-card"><div class="stat-value" id="stat-users">—</div><div class="stat-label">Users</div></div>
+			<div class="stat-card"><div class="stat-value" id="stat-events">—</div><div class="stat-label">Events</div></div>
+			<div class="stat-card"><div class="stat-value" id="stat-tickets">—</div><div class="stat-label">Tickets sold</div></div>
+			<div class="stat-card"><div class="stat-value" id="stat-revenue">—</div><div class="stat-label">Revenue (LKR)</div></div>
+		</div>
+		<button id="refresh-stats" class="btn btn-outline">Refresh</button>
+
+
+    <!-- Create user -->
+    <div id="new-user-modal" class="modal hidden">
+        <div class="modal-backdrop" id="new-user-backdrop"></div>
+        <div class="modal-content">
+            <h3 id="new-user-title">Create User</h3>
+            <form id="new-user-form" novalidate>
+                <div class="field">
+                    <label>Username <span class="required">*</span></label>
+                    <input type="text" id="new-user-username" required autocomplete="username">
+                </div>
+                <div class="field">
+                    <label>Full Name <span class="required">*</span></label>
+                    <input type="text" id="new-user-fullname" required autocomplete="name">
+                </div>
+                <div class="field">
+                    <label>Role <span class="required">*</span></label>
+                    <select id="new-user-role" required>
+                        <option value="CUSTOMER">Customer</option>
+                        <option value="ORGANIZER">Organizer</option>
+                        <option value="ADMIN">Admin</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Password <span class="required">*</span></label>
+                    <input type="password" id="new-user-password" required autocomplete="new-password">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="new-user-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create User</button>
+                </div>
+                <div id="new-user-error" class="error"></div>
+            </form>
+        </div>
+    </div>
+
+    <button id="create-user-btn" class="btn btn-primary">+ Create User</button>
+
+<h3>Users</h3>
+		<h3>Users</h3>
+		<div id="user-table-wrap">
+			<table id="user-table">
+				<thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Created</th><th>Actions</th></tr></thead>
+				<tbody id="user-table-body"></tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="tab-jwt" class="tabpanel hidden">
+		<div class="jwt-panel">
+			<div class="field"><label>Raw token</label><textarea id="jwt-token" readonly rows="4"></textarea></div>
+			<div class="jwt-decode">
+				<div><h4>Header</h4><pre id="jwt-header">{}</pre></div>
+				<div><h4>Payload</h4><pre id="jwt-payload">{}</pre></div>
+			</div>
+			<div class="jwt-info">
+				<div><strong>Expires in:</strong> <span id="jwt-expires">—</span></div>
+			</div>
+			<button id="jwt-tamper-btn" class="btn btn-outline">Tamper test</button>
+			<div id="jwt-result" class="error"></div>
+		</div>
+	</section>
+</main>
+
+<footer class="app-footer">
+	<p>TicketHub — COSC 32133 / BECS 32263 Full-Stack Software Development — University of Kelaniya</p>
+	<p>Student: Maleesha (EC/2022/042)</p>
+</footer>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
